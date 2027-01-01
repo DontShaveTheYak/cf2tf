@@ -428,7 +428,13 @@ def find_section(tf_attribute_name: str, docs_path: Path):
     # Search works better if we split the words apart, but we have to put it back together later
     search_term = tf_attribute_name.replace("_", " ")
 
-    search_items = doc_file.all_sections(docs_path)
+    # Nested block headings look like "### `validity` Block" or "### validity block".
+    # Drop the markdown markers, backticks and the trailing "block" so the heading
+    # can match the attribute name (#378).
+    search_items = [
+        normalize_section_heading(section)
+        for section in doc_file.all_sections(docs_path)
+    ]
 
     # Score needs to bascially be an exact match
     result = matcher(search_term, search_items, 95)
@@ -447,6 +453,17 @@ def find_section(tf_attribute_name: str, docs_path: Path):
 def pascal_to_snake(name: str):
     name = re.sub("(.)([A-Z][a-z]+)", r"\1_\2", name)
     return re.sub("([a-z0-9])([A-Z])", r"\1_\2", name).lower()
+
+
+def normalize_section_heading(heading: str) -> str:
+    """Return the bare name of a markdown section heading."""
+    text = heading.lstrip("#").strip().replace("`", "")
+    lowered = text.lower()
+    for suffix in (" blocks", " block"):
+        if lowered.endswith(suffix):
+            text = text[: -len(suffix)].strip()
+            break
+    return text
 
 
 def matcher(search_term: str, search_items: List[str], score_cutoff=0):
